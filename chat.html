@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI Code Generator</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: Arial, sans-serif;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .header {
+            background: #2d2d30;
+            padding: 20px;
+            text-align: center;
+            border-bottom: 2px solid #007acc;
+        }
+        .header h1 { color: #4ec9b0; }
+        .container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+        .chat {
+            width: 400px;
+            background: #252526;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid #3e3e42;
+        }
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+        .message {
+            background: #2d2d30;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            border-left: 3px solid #007acc;
+        }
+        .input-area {
+            padding: 20px;
+            background: #1e1e1e;
+            border-top: 1px solid #3e3e42;
+        }
+        input {
+            width: 100%;
+            padding: 12px;
+            background: #3c3c3c;
+            border: 1px solid #3e3e42;
+            color: #d4d4d4;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .editor {
+            flex: 1;
+            padding: 20px;
+            overflow: auto;
+        }
+        pre {
+            background: #1e1e1e;
+            padding: 20px;
+            border-radius: 8px;
+            overflow-x: auto;
+            border: 1px solid #3e3e42;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        code {
+            color: #ce9178;
+            font-family: 'Courier New', monospace;
+        }
+        .status {
+            padding: 10px 20px;
+            background: #4ec9b0;
+            color: #1e1e1e;
+            text-align: center;
+            font-weight: bold;
+        }
+        .status.disconnected { background: #f48771; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🤖 AI Code Generator</h1>
+        <p>Ask for code and watch it appear!</p>
+    </div>
+    
+    <div class="status" id="status">Connecting...</div>
+    
+    <div class="container">
+        <div class="chat">
+            <div class="messages" id="messages">
+                <div class="message">
+                    👋 <strong>Welcome!</strong><br>
+                    Type what code you want below and press Enter!<br><br>
+                    Examples:<br>
+                    • "Create a React Native todo app with complete project structure"<br>
+                    • "Build a FastAPI backend with user authentication"<br>
+                    • "Make a full-stack e-commerce app"
+                </div>
+            </div>
+            <div class="input-area">
+                <input 
+                    type="text" 
+                    id="input" 
+                    placeholder="Ask for code here..."
+                    onkeypress="if(event.key==='Enter') send()"
+                >
+            </div>
+        </div>
+        
+        <div class="editor">
+            <h2>Generated Code:</h2>
+            <pre><code id="code">// Your code will appear here...</code></pre>
+        </div>
+    </div>
+
+    <script>
+        let ws;
+        const status = document.getElementById('status');
+        const messages = document.getElementById('messages');
+        const codeEl = document.getElementById('code');
+        const input = document.getElementById('input');
+        
+        function connect() {
+            ws = new WebSocket('ws://localhost:8000/ws/chat');
+            
+            ws.onopen = () => {
+                status.textContent = '✅ Connected - Ready to generate code!';
+                status.className = 'status';
+            };
+            
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                
+                if (data.type === 'thinking') {
+                    codeEl.textContent = '// ' + data.message;
+                }
+                else if (data.type === 'complete') {
+                    // Show chat message in chat area
+                    if (data.chat_message) {
+                        const msg = document.createElement('div');
+                        msg.className = 'message';
+                        msg.innerHTML = '<strong>AI:</strong> ' + data.chat_message;
+                        messages.appendChild(msg);
+                        messages.scrollTop = messages.scrollHeight;
+                    }
+                    
+                    // Show code in code area
+                    if (data.code) {
+                        codeEl.textContent = data.code;
+                    }
+                    
+                    // Success message
+                    const successMsg = document.createElement('div');
+                    successMsg.className = 'message';
+                    successMsg.innerHTML = '<strong>✅ Code generated!</strong>';
+                    messages.appendChild(successMsg);
+                    messages.scrollTop = messages.scrollHeight;
+                }
+                else if (data.type === 'error') {
+                    const errorMsg = document.createElement('div');
+                    errorMsg.className = 'message';
+                    errorMsg.innerHTML = '<strong>❌ Error:</strong> ' + data.message;
+                    messages.appendChild(errorMsg);
+                    codeEl.textContent = '// Error generating code';
+                }
+            };
+            
+            ws.onerror = () => {
+                status.textContent = '❌ Connection failed - Is server running?';
+                status.className = 'status disconnected';
+            };
+            
+            ws.onclose = () => {
+                status.textContent = '⚠️ Disconnected - Reconnecting...';
+                status.className = 'status disconnected';
+                setTimeout(connect, 3000);
+            };
+        }
+        
+        function send() {
+            const prompt = input.value.trim();
+            if (!prompt) return;
+            
+            const msg = document.createElement('div');
+            msg.className = 'message';
+            msg.innerHTML = `<strong>You:</strong> ${prompt}`;
+            messages.appendChild(msg);
+            messages.scrollTop = messages.scrollHeight;
+            
+            ws.send(JSON.stringify({ prompt }));
+            input.value = '';
+            codeEl.textContent = '// Generating code...';
+        }
+        
+        connect();
+    </script>
+</body>
+</html>
+
